@@ -1,0 +1,13 @@
+// Offline worker. The build fills in the version and file list.
+const CACHE = 'ironhive-0131a12207d5', FILES = ["./assets/index-DPjpg7Z6.js","./assets/index-DevpemVU.css","./assets/intro-D45cjdnJ.js","./assets/mapEditor-Chh5Akx-.js","./assets/saira-extra-wdth-normal-Dvqrcqh7.woff2","./assets/saira-latin-ext-wdth-normal-Cv--u6Dq.woff2","./assets/saira-latin-wdth-normal-De57HWA_.woff2","./assets/saira-stencil-one-extra-400-normal-BOIOWy7p.woff2","./assets/saira-stencil-one-latin-400-normal-mIAkKxAr.woff2","./assets/saira-stencil-one-latin-ext-400-normal-CxP9Xlwj.woff2","./assets/saira-stencil-one-vietnamese-400-normal-CoGs7hXa.woff2","./assets/saira-vietnamese-wdth-normal-CSPZOIYf.woff2","./icon-180.png","./icon-192.png","./icon-512.png","./icon.svg","./index.html","./manifest.webmanifest"];
+self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))));
+// A new version takes over once every open copy of the game is closed, so a match never loses its files.
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('ironhive-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', (e) => {
+  const r = e.request; if (r.method !== 'GET' || !r.url.startsWith(self.registration.scope)) return;
+  if (r.mode === 'navigate') {
+    // Prefer the newest page, but do not wait long for a poor connection.
+    const saved = () => caches.open(CACHE).then((c) => c.match('./index.html'));
+    e.respondWith(Promise.race([fetch(r).then((x) => (x.ok ? x : Promise.reject(new Error('bad response')))), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 3000))]).catch(() => saved().then((x) => x ?? fetch(r))));
+  } else e.respondWith(caches.open(CACHE).then((c) => c.match(r, { ignoreVary: true })).then((x) => x ?? fetch(r)));
+});
